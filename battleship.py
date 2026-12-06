@@ -1,26 +1,23 @@
+from collections import deque
 import random
 
 
 class BattleshipGame:
-    """Консольна гра «Морський бій» на динамічних матрицях із процедурним ШІ бота."""
-
-    def __init__(self, size: int = 10):
+    def __init__(self, size: int = 10) -> None:
         self.size = size
         self.ship_sizes = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1]
         self.row_letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']
 
-        # Динамічні матриці ігрових полів
         self.player_board = [[' ' for _ in range(size)] for _ in range(size)]
         self.bot_board = [[' ' for _ in range(size)] for _ in range(size)]
         self.player_view = [[' ' for _ in range(size)] for _ in range(size)]
 
-        # Стан процедурного ШІ бота (скінченний автомат HUNT / TARGET)
         self.bot_mode = "HUNT"
-        self.bot_hits = []
-        self.bot_potential_targets = []
+        self.bot_hits: list[tuple[int, int]] = []
+        self.bot_potential_targets: deque[tuple[int, int]] = deque()
 
-    def parse_row(self, row_input) -> int | None:
-        """Конвертує введену літеру (A–J) або цифру (0–9) в індекс рядка (0–9)."""
+    def parse_row(self, row_input: str | int) -> int | None:
+        """Конвертує введену літеру (або число) в індекс рядка (0-9)."""
         row_input = str(row_input).strip().upper()
         if row_input in self.row_letters:
             return self.row_letters.index(row_input)
@@ -51,8 +48,9 @@ class BattleshipGame:
             print(p_row + f" | {b_row}")
         print("=" * 57)
 
-    def can_place_ship(self, board: list[list[str]], r: int, c: int, size: int, horizontal: bool) -> bool:
-        """Перевіряє можливість розміщення корабля з урахуванням буферної зони 3x3."""
+    def can_place_ship(
+        self, board: list[list[str]], r: int, c: int, size: int, horizontal: bool
+    ) -> bool:
         for i in range(size):
             nr = r if horizontal else r + i
             nc = c + i if horizontal else c
@@ -71,15 +69,20 @@ class BattleshipGame:
     def place_ships_manually(self) -> None:
         print("\n--- РУЧНА РОЗСТАНОВКА КОРАБЛІВ ---")
         print("Формат вводу: [Рядок-літера] [Стовпчик-цифра] [Орієнтація H/V]")
-        print("Приклад: `A 0 H` (де A — рядок, 0 — стовпчик, H — горизонтально).")
+        print("Приклад: A 0 H (де A — рядок, 0 — стовпчик, H — горизонтально).")
 
         for size in self.ship_sizes:
             while True:
-                self.print_board_single(self.player_board, f"Твоє поле (розміщуємо корабель довжиною: {size})")
+                self.print_board_single(
+                    self.player_board,
+                    f"Твоє поле (розміщуємо корабель довжиною: {size})",
+                )
                 try:
-                    user_input = input(f"Введи дані для {size}-палубного корабля: ").split()
+                    user_input = input(
+                        f"Введи дані для {size}-палубного корабля: "
+                    ).split()
                     if len(user_input) != 3:
-                        print("Помилка! Потрібно ввести рівно 3 значення (наприклад: `A 2 H`).")
+                        print("Помилка! Потрібно ввести рівно 3 значення (наприклад: A 2 H).")
                         continue
 
                     r = self.parse_row(user_input[0])
@@ -87,14 +90,17 @@ class BattleshipGame:
                     orientation = user_input[2].upper()
 
                     if r is None or not (0 <= c < self.size):
-                        print(f"Помилка координат! Рядок має бути від A до J, а стовпчик від 0 до {self.size - 1}.")
+                        print(
+                            f"Помилка координат! Рядок має бути від A до J, "
+                            f"а стовпчик від 0 до {self.size - 1}."
+                        )
                         continue
 
                     if orientation not in ['H', 'V']:
                         print("Помилка орієнтації! Використовуй 'H' (горизонтально) або 'V' (вертикально).")
                         continue
 
-                    horizontal = (orientation == 'H')
+                    horizontal = orientation == 'H'
 
                     if not self.can_place_ship(self.player_board, r, c, size, horizontal):
                         print("Сюди не можна поставити корабель! Він виходить за межі або торкається іншого.")
@@ -107,7 +113,6 @@ class BattleshipGame:
                     break
                 except ValueError:
                     print("Помилка вводу! Стовпчик має бути цілим числом.")
-
         self.print_board_single(self.player_board, "Твій флот успішно сформовано!")
 
     def place_ships_randomly(self, board: list[list[str]]) -> None:
@@ -125,14 +130,15 @@ class BattleshipGame:
                         board[nr][nc] = 'S'
                     placed = True
 
-    def get_ship_coordinates(self, board: list[list[str]], start_r: int, start_c: int) -> list[tuple[int, int]]:
-        """Пошук усіх координат зв'язного корабля методом пошуку в ширину (BFS)."""
-        visited = set()
-        queue = [(start_r, start_c)]
-        ship_cells = []
+    def get_ship_coordinates(
+        self, board: list[list[str]], start_r: int, start_c: int
+    ) -> list[tuple[int, int]]:
+        visited: set[tuple[int, int]] = set()
+        queue: deque[tuple[int, int]] = deque([(start_r, start_c)])
+        ship_cells: list[tuple[int, int]] = []
 
         while queue:
-            r, c = queue.pop(0)
+            r, c = queue.popleft()
             if (r, c) in visited:
                 continue
             visited.add((r, c))
@@ -146,7 +152,9 @@ class BattleshipGame:
                             queue.append((nr, nc))
         return ship_cells
 
-    def is_ship_sunk(self, board: list[list[str]], ship_cells: list[tuple[int, int]]) -> bool:
+    def is_ship_sunk(
+        self, board: list[list[str]], ship_cells: list[tuple[int, int]]
+    ) -> bool:
         for r, c in ship_cells:
             if board[r][c] == 'S':
                 return False
@@ -170,10 +178,10 @@ class BattleshipGame:
     def player_turn(self) -> bool:
         while True:
             try:
-                print("\nТвій хід! Введи координати пострілу (рядок-літеру та стовпчик через пробіл, наприклад: `B 5`):")
+                print("\nТвій хід! Введи координати пострілу (рядок-літеру та стовпчик через пробіл, наприклад: B 5):")
                 parts = input().split()
                 if len(parts) != 2:
-                    print("Помилка! Введи рівно два значення (наприклад: `B 5`).")
+                    print("Помилка! Введи рівно два значення (наприклад: B 5).")
                     continue
 
                 r = self.parse_row(parts[0])
@@ -205,19 +213,23 @@ class BattleshipGame:
             except ValueError:
                 print("Помилка вводу! Стовпчик має бути цілим числом.")
 
-    def bot_turn(self) -> bool:
-        print("\nХід бота...")
+    def bot_turn(self, use_parity: bool = True, silent: bool = False) -> bool:
+        if not silent:
+            print("\nХід бота...")
         while True:
             if not self.bot_potential_targets:
                 self.bot_mode = "HUNT"
 
             if self.bot_mode == "HUNT":
-                available = [
-                    (r, c)
-                    for r in range(self.size)
-                    for c in range(self.size)
-                    if self.player_board[r][c] in [' ', 'S'] and (r + c) % 2 == 0
-                ]
+                if use_parity:
+                    available = [
+                        (r, c)
+                        for r in range(self.size)
+                        for c in range(self.size)
+                        if self.player_board[r][c] in [' ', 'S'] and (r + c) % 2 == 0
+                    ]
+                else:
+                    available = []
                 if not available:
                     available = [
                         (r, c)
@@ -228,30 +240,28 @@ class BattleshipGame:
                 if not available:
                     return False
                 r, c = random.choice(available)
-
-            elif self.bot_mode == "TARGET":
-                if not self.bot_potential_targets:
-                    self.bot_mode = "HUNT"
-                    continue
-                r, c = self.bot_potential_targets.pop(0)
+            else:
+                r, c = self.bot_potential_targets.popleft()
                 if self.player_board[r][c] in ['X', '*']:
                     continue
 
             if self.player_board[r][c] == 'S':
-                print(f"Бот влучив у твою клітинку [{self.row_letters[r]}, {c}]!")
+                if not silent:
+                    print(f"Бот влучив у твою клітинку [{self.row_letters[r]}, {c}]!")
                 self.player_board[r][c] = 'X'
                 self.bot_hits.append((r, c))
 
                 ship_cells = self.get_ship_coordinates(self.player_board, r, c)
                 if self.is_ship_sunk(self.player_board, ship_cells):
-                    print("Бот потопив твій корабель!")
+                    if not silent:
+                        print("Бот потопив твій корабель!")
                     self.mark_sunk_ship_contours(self.player_board, self.player_board, ship_cells)
                     self.bot_mode = "HUNT"
                     self.bot_hits = []
-                    self.bot_potential_targets = []
+                    self.bot_potential_targets.clear()
                 else:
                     self.bot_mode = "TARGET"
-                    self.bot_potential_targets = []
+                    self.bot_potential_targets.clear()
                     if len(self.bot_hits) >= 2:
                         rs = [h[0] for h in self.bot_hits]
                         cs = [h[1] for h in self.bot_hits]
@@ -270,7 +280,8 @@ class BattleshipGame:
                                 self.bot_potential_targets.append((tr, tc))
                 return True
             else:
-                print(f"Бот стріляв у [{self.row_letters[r]}, {c}] — промах.")
+                if not silent:
+                    print(f"Бот стріляв у [{self.row_letters[r]}, {c}] — промах.")
                 self.player_board[r][c] = '*'
                 return False
 
@@ -290,13 +301,11 @@ class BattleshipGame:
 
     def play(self) -> None:
         self.place_ships_manually()
-
         print("\nКораблі бота генеруються випадковим чином...")
         self.place_ships_randomly(self.bot_board)
 
         while True:
             self.print_boards()
-
             while True:
                 extra_turn = self.player_turn()
                 if self.check_victory():
